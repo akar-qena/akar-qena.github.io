@@ -150,8 +150,8 @@
       border: 1px solid rgba(255,255,255,0.25);
     }
 
-    .hero-pill.commission {
-      background: rgba(217, 119, 6, 0.28);
+    .hero-pill.free-badge {
+      background: rgba(22, 163, 74, 0.32);
       border-color: rgba(255, 255, 255, 0.45);
       font-weight: 700;
     }
@@ -331,10 +331,10 @@
       font-weight: 700;
     }
 
-    .badge-commission {
-      background: #fffbeb;
-      color: #b45309;
-      border: 1px solid #fcd34d;
+    .badge-free {
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
       padding: 0.2rem 0.6rem;
       border-radius: 6px;
       font-size: 0.78rem;
@@ -654,7 +654,7 @@
       <div class="hero-content">
         <div class="hero-badges">
           <span class="hero-pill">🛡️ أمان وثقة للطرفين — جميع معلومات الاتصال محمية عبر إدارة المنصة</span>
-          <span class="hero-pill commission">💰 عمولة المنصة 1% فقط عند إتمام الصفقة</span>
+          <span class="hero-pill free-badge">✨ التعامل مجاناً تماماً</span>
         </div>
         <h2>أول منصة موثوقة لبيع وشراء العقارات في محافظة قنا</h2>
         <p>امتلك عقارك أو قطعتك في قنا في المكان اللي يناسبك وبالسعر المناسب، مع مراجعة كاملة وحماية للخصوصية للطرفين.</p>
@@ -705,7 +705,7 @@
       <div class="panel-box">
         <h3 style="color: var(--primary); font-size: 1.4rem;">إرسال طلب إضافة قطعة أو عقار — محافظة قنا</h3>
         <p style="color: var(--text-muted); font-size: 0.92rem; margin-top: 0.3rem;">
-          أرسل بيانات عقارك وصوره وسيتم مراجعته ونشره عبر إدارة المنصة. جميع معلومات الاتصال محمية ولا تظهر لأي مشترٍ. عمولة المنصة 1% فقط عند إتمام الصفقة.
+          أرسل بيانات عقارك وصوره وسيتم مراجعته ونشره عبر إدارة المنصة. جميع معلومات الاتصال محمية ولا تظهر لأي مشترٍ. التعامل مجاناً تماماً.
         </p>
 
         <form id="add-property-form" class="form-grid" onsubmit="handleAddProperty(event)">
@@ -819,7 +819,7 @@
 
       <div class="modal-trust-bar">
         <span id="m-source" class="badge-source"></span>
-        <span class="badge-commission">عمولة 1%</span>
+        <span class="badge-free">مجاني</span>
         <span class="badge-verified">✓ تمت المراجعة</span>
       </div>
 
@@ -865,7 +865,7 @@
   <div class="toast" id="toast"></div>
 
   <footer>
-    منصة <strong>عقار | AKAR</strong> (محافظة قنا) — عمولة المنصة 1% فقط © 2026
+    منصة <strong>عقار | AKAR</strong> (محافظة قنا) — التعامل مجاناً تماماً © 2026
   </footer>
 
   <script>
@@ -1090,7 +1090,7 @@
             <div class="card-body">
               <div class="trust-strip">
                 <span class="badge-source">${p.source}</span>
-                <span class="badge-commission">عمولة 1%</span>
+                <span class="badge-free">مجاني</span>
                 <span class="badge-verified">✓ تمت المراجعة</span>
               </div>
               <div class="card-price">${formatPrice(p.price, p.purpose)}</div>
