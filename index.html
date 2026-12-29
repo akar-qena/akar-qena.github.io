@@ -804,7 +804,7 @@
           </div>
 
           <div class="form-group full">
-            <button type="submit" id="submit-property-btn" class="btn-primary">إرسال طلب إضافة العقار للإدارة</button>
+            <button type="submit" id="submit-property-btn" class="btn-primary">النشر لمراجعة البيانات</button>
           </div>
         </form>
       </div>
@@ -870,7 +870,6 @@
 
   <script>
     const API_BASE = "https://akar-qena-app-production.up.railway.app/api";
-    const ADMIN_WHATSAPP = "201098485104";
 
     const CLOUDINARY_CLOUD_NAME = "dlnsyixx";
     const CLOUDINARY_UPLOAD_PRESET = "akar_qena_imgs";
@@ -1182,25 +1181,6 @@
         note: document.getElementById('p-desc').value.trim()
       };
 
-      const waLines = [
-        "السلام عليكم، أرسلت طلب إضافة عقار جديد على منصة عقار | AKAR:",
-        `• العنوان: ${payload.title}`,
-        `• النوع: ${payload.propertyType} (${payload.purpose})`,
-        `• المكان: ${payload.location}`,
-        `• رقم القطعة: ${payload.plot}`,
-        `• المساحة: ${payload.area} م²`,
-        `• السعر: ${payload.price.toLocaleString('ar-EG')} ج.م`,
-        `• صفة العارض: ${payload.source}`,
-        `• اسم البائع: ${payload.sellerName}`,
-        `• هاتف البائع: ${payload.sellerPhone}`,
-        `• عدد الصور المرفوعة: ${imagesCopy.length}`
-      ];
-      if (imagesCopy.length) {
-        waLines.push(`• روابط الصور:\n${imagesCopy.join("\n")}`);
-      }
-      waLines.push(`• التفاصيل: ${payload.note}`);
-      const waMsg = waLines.join("\n");
-
       try {
         const res = await fetch(`${API_BASE}/requests`, {
           method: "POST",
@@ -1209,8 +1189,7 @@
         });
         if (!res.ok) throw new Error("فشل إرسال الطلب");
 
-        showToast("تم حفظ طلبك والصور! جاري فتح واتساب لإبلاغ الإدارة...");
-        window.open(`https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent(waMsg)}`, "_blank");
+        showToast("تم إرسال طلبك بنجاح وهو الآن بانتظار مراجعة الإدارة.");
         document.getElementById('add-property-form').reset();
         uploadedImages = [];
         renderUploadPreviews();
@@ -1224,7 +1203,6 @@
     async function handleContactRequest(e) {
       e.preventDefault();
       const propId = Number(document.getElementById('m-prop-id').value);
-      const prop = properties.find(p => Number(p.id) === propId);
 
       const payload = {
         propertyId: propId,
@@ -1232,15 +1210,6 @@
         buyerPhone: document.getElementById('b-phone').value.trim(),
         note: document.getElementById('b-note').value.trim()
       };
-
-      const waMsg = [
-        "السلام عليكم، أنا مهتم بعقار على منصة عقار | AKAR:",
-        `• العقار: ${prop ? prop.title : "غير محدد"}`,
-        `• رقم القطعة: ${prop ? prop.plotNumber : "-"}`,
-        `• اسم المشتري: ${payload.buyerName}`,
-        `• رقم الهاتف: ${payload.buyerPhone}`,
-        `• ملاحظة: ${payload.note}`
-      ].join("\n");
 
       try {
         const res = await fetch(`${API_BASE}/requests`, {
@@ -1250,8 +1219,7 @@
         });
         if (!res.ok) throw new Error("فشل إرسال الطلب");
 
-        showToast("تم إرسال طلبك! جاري فتح واتساب للتواصل مع الإدارة...");
-        window.open(`https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent(waMsg)}`, "_blank");
+        showToast("تم إرسال طلب التواصل للإدارة بنجاح.");
         document.getElementById('contact-request-form').reset();
         closeModal();
       } catch (err) {
