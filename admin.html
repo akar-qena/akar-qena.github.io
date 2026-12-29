@@ -7,8 +7,9 @@
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }
     .box { max-width: 820px; margin: 0 auto; background: #1e293b; padding: 24px; border-radius: 14px; border: 1px solid #334155; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     h1 { margin: 0 0 8px; font-size: 22px; }
-    h2 { margin: 28px 0 12px; font-size: 18px; color: #34d399; }
+    h2 { margin: 28px 0 12px; font-size: 18px; color: #34d399; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     p.sub { margin: 0 0 20px; color: #94a3b8; font-size: 14px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
     input, select, textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 14px; }
@@ -17,6 +18,7 @@
     button:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-primary { background: #10b981; color: #052e16; }
     .btn-secondary { background: #334155; color: #f8fafc; }
+    .btn-notify { background: #0284c7; color: #fff; padding: 8px 12px; font-size: 13px; }
     .btn-whatsapp { background: #22c55e; color: #052e16; padding: 6px 12px; font-size: 13px; text-decoration: none; border-radius: 8px; font-weight: 600; display: inline-block; }
     .btn-danger { background: #ef4444; color: #fff; padding: 6px 12px; font-size: 13px; }
     .btn-fill { background: #38bdf8; color: #082f49; padding: 6px 12px; font-size: 13px; }
@@ -29,6 +31,8 @@
     .prop-thumb { width: 72px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid #334155; flex-shrink: 0; background: #1e293b; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; background: #1e293b; color: #38bdf8; border: 1px solid #334155; margin-inline-start: 6px; }
+    .counter-pill { background: #ef4444; color: #fff; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+    .counter-pill.zero { background: #334155; color: #cbd5e1; }
     .upload-panel { grid-column: 1 / -1; background: #0f172a; border: 1px dashed #475569; border-radius: 10px; padding: 12px; }
     .upload-status { font-size: 13px; color: #34d399; margin-top: 8px; }
     .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 10px; }
@@ -39,8 +43,13 @@
 </head>
 <body>
   <div class="box">
-    <h1>لوحة إدارة عقار | AKAR</h1>
-    <p class="sub">إضافة وحذف العقارات ومراجعة الطلبات الواردة من Railway (محمية بمفتاح الإدارة ADMIN_KEY)</p>
+    <div class="top-bar">
+      <div>
+        <h1>لوحة إدارة عقار | AKAR</h1>
+        <p class="sub">إضافة وحذف العقارات ومراجعة الطلبات الواردة من Railway (محمية بمفتاح الإدارة ADMIN_KEY)</p>
+      </div>
+      <button class="btn-notify" type="button" id="notifyBtn" onclick="requestNotifyPermission()">تفعيل إشعارات التليفون</button>
+    </div>
 
     <label>مفتاح الإدارة (ADMIN_KEY)</label>
     <input id="adminKey" type="password" placeholder="اكتب ADMIN_KEY هنا" style="margin-top:6px; margin-bottom:16px;" />
@@ -67,8 +76,8 @@
         <input id="plotNumber" placeholder="رقم القطعة (اختياري)" />
         <input id="sellerName" placeholder="اسم البائع (اختياري)" />
         <input id="sellerPhone" placeholder="هاتف البائع (اختياري)" />
-         <textarea id="desc" placeholder="وصف مختصر للعقار"></textarea>
-<input id="image" placeholder="رابط صورة (اختياري)" oninput="syncManualImageUrl()" />
+        <textarea id="desc" placeholder="وصف مختصر للعقار"></textarea>
+        <input id="image" placeholder="رابط صورة (اختياري)" oninput="syncManualImageUrl()" />
         <div class="upload-panel">
           <label style="display:block; font-size:13px; color:#cbd5e1; margin-bottom:6px;">
             رفع صور مباشرة من الجهاز (حتى 6 صور عبر Cloudinary)
@@ -90,7 +99,10 @@
     <h2>العقارات المنشورة</h2>
     <div class="list" id="list"></div>
 
-    <h2>الطلبات الواردة (إضافة عقار / تواصل)</h2>
+    <h2>
+      الطلبات الواردة (إضافة عقار / تواصل)
+      <span class="counter-pill zero" id="reqCounter">0</span>
+    </h2>
     <div class="list" id="requestsList"></div>
   </div>
 
@@ -100,19 +112,86 @@
     const CLOUDINARY_UPLOAD_PRESET = "akar_qena_imgs";
     const MAX_IMAGES = 6;
     const MAX_FILE_SIZE_MB = 10;
+    const POLL_INTERVAL_MS = 15000;
 
     const keyInput = document.getElementById("adminKey");
     const msgEl = document.getElementById("msg");
     const listEl = document.getElementById("list");
     const reqListEl = document.getElementById("requestsList");
+    const reqCounterEl = document.getElementById("reqCounter");
+    const notifyBtnEl = document.getElementById("notifyBtn");
     const submitBtn = document.getElementById("submitBtn");
 
     let adminImages = [];
     let isUploadingAdminImages = false;
     let sourceRequestId = null;
+    let lastKnownRequestCount = null;
+    let pollTimer = null;
 
     keyInput.value = sessionStorage.getItem("akar_admin_key") || "";
-    keyInput.addEventListener("input", () => sessionStorage.setItem("akar_admin_key", keyInput.value.trim()));
+    keyInput.addEventListener("input", () => {
+      sessionStorage.setItem("akar_admin_key", keyInput.value.trim());
+      if (keyInput.value.trim()) loadRequests({ silent: true });
+    });
+
+    function updateNotifyButtonLabel() {
+      if (!("Notification" in window)) {
+        notifyBtnEl.textContent = "الإشعارات غير مدعومة هنا";
+        notifyBtnEl.disabled = true;
+        return;
+      }
+      if (Notification.permission === "granted") {
+        notifyBtnEl.textContent = "الإشعارات مفعّلة ✓";
+      } else if (Notification.permission === "denied") {
+        notifyBtnEl.textContent = "الإشعارات محظورة من المتصفح";
+      } else {
+        notifyBtnEl.textContent = "تفعيل إشعارات التليفون";
+      }
+    }
+
+    async function requestNotifyPermission() {
+      if (!("Notification" in window)) return;
+      const perm = await Notification.requestPermission();
+      updateNotifyButtonLabel();
+      if (perm === "granted") {
+        new Notification("عقار | AKAR", {
+          body: "تم تفعيل إشعارات الطلبات الجديدة بنجاح."
+        });
+      }
+    }
+
+    function playAlertBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 880;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 180);
+      } catch (_) {}
+    }
+
+    function triggerNewRequestAlert(newCount) {
+      playAlertBeep();
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("إعلان / طلب جديد — عقار | AKAR", {
+          body: `يوجد ${newCount} طلب جديد بانتظار المراجعة في لوحة الإدارة.`,
+          tag: "akar-requests-alert"
+        });
+      }
+    }
+
+    function updateCounterUI(count) {
+      reqCounterEl.textContent = String(count);
+      reqCounterEl.classList.toggle("zero", count === 0);
+      document.title = count > 0 ? `(${count}) إدارة عقار | AKAR` : "إدارة عقار | AKAR";
+    }
 
     function authHeaders() {
       const key = keyInput.value.trim();
@@ -263,15 +342,33 @@
       }).join("");
     }
 
-    async function loadRequests() {
-      reqListEl.innerHTML = "جاري تحميل الطلبات...";
+    async function loadRequests(options = {}) {
+      const silent = Boolean(options.silent);
+      if (!keyInput.value.trim()) {
+        if (!silent) {
+          reqListEl.innerHTML = "<p class='sub'>اكتب ADMIN_KEY الصحيح ثم اضغط \"تحديث الطلبات الواردة\".</p>";
+        }
+        return;
+      }
+
+      if (!silent) reqListEl.innerHTML = "جاري تحميل الطلبات...";
       const res = await fetch(`${API_BASE}/api/admin/requests`, { headers: authHeaders() });
       if (!res.ok) {
-        reqListEl.innerHTML = `<p class='sub'>اكتب ADMIN_KEY الصحيح ثم اضغط "تحديث الطلبات الواردة" (${res.status}).</p>`;
+        if (!silent) {
+          reqListEl.innerHTML = `<p class='sub'>اكتب ADMIN_KEY الصحيح ثم اضغط "تحديث الطلبات الواردة" (${res.status}).</p>`;
+        }
         return;
       }
       const data = await res.json();
       const items = Array.isArray(data.requests) ? data.requests : [];
+      const currentCount = items.length;
+      updateCounterUI(currentCount);
+
+      if (lastKnownRequestCount !== null && currentCount > lastKnownRequestCount) {
+        triggerNewRequestAlert(currentCount);
+      }
+      lastKnownRequestCount = currentCount;
+
       if (!items.length) {
         reqListEl.innerHTML = "<p class='sub'>لا توجد طلبات واردة حالياً.</p>";
         return;
@@ -472,10 +569,12 @@
     }
 
     document.getElementById("refreshBtn").addEventListener("click", loadProps);
-    document.getElementById("refreshReqBtn").addEventListener("click", loadRequests);
+    document.getElementById("refreshReqBtn").addEventListener("click", () => loadRequests());
+    updateNotifyButtonLabel();
     renderAdminPreviews();
     loadProps();
     if (keyInput.value.trim()) loadRequests();
+    pollTimer = setInterval(() => loadRequests({ silent: true }), POLL_INTERVAL_MS);
   </script>
 </body>
 </html>
