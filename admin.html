@@ -39,6 +39,13 @@
     .preview-item { position: relative; height: 76px; border-radius: 8px; overflow: hidden; border: 1px solid #334155; }
     .preview-item img { width: 100%; height: 100%; object-fit: cover; }
     .preview-remove { position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; padding: 0; border-radius: 50%; background: #ef4444; color: #fff; font-size: 13px; line-height: 1; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { width: 100%; max-width: 520px; background: #1e293b; border: 1px solid #475569; border-radius: 14px; padding: 20px; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .modal-title { margin: 0; font-size: 18px; color: #34d399; }
+    .detail-row { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; font-size: 14px; }
+    .detail-label { color: #94a3b8; font-size: 12px; margin-bottom: 2px; }
   </style>
 </head>
 <body>
@@ -106,6 +113,16 @@
     <div class="list" id="requestsList"></div>
   </div>
 
+  <div class="modal-backdrop" id="propModal" onclick="if(event.target===this) closePropModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="modalTitle">تفاصيل العقار والبائع</h3>
+        <button type="button" class="btn-secondary" onclick="closePropModal()">إغلاق</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
   <script>
     const API_BASE = "https://akar-qena-app-production.up.railway.app";
     const CLOUDINARY_CLOUD_NAME = "dlnsyixx";
@@ -127,12 +144,25 @@
     let sourceRequestId = null;
     let lastKnownRequestCount = null;
     let pollTimer = null;
+    let propsMapById = {};
 
     keyInput.value = sessionStorage.getItem("akar_admin_key") || "";
     keyInput.addEventListener("input", () => {
       sessionStorage.setItem("akar_admin_key", keyInput.value.trim());
-      if (keyInput.value.trim()) loadRequests({ silent: true });
+      if (keyInput.value.trim()) {
+        loadProps();
+        loadRequests({ silent: true });
+      }
     });
+
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
 
     function updateNotifyButtonLabel() {
       if (!("Notification" in window)) {
@@ -252,7 +282,7 @@
 
       grid.innerHTML = adminImages.map((url, idx) => `
         <div class="preview-item">
-          <img src="${url}" alt="صورة ${idx + 1}" />
+          <img src="${escapeHtml(url)}" alt="صورة ${idx + 1}" />
           <button type="button" class="preview-remove" onclick="removeAdminImage(${idx})">×</button>
         </div>
       `).join("");
@@ -313,33 +343,120 @@
       renderAdminPreviews();
     }
 
+    async function fetchAdminOverviewProps() {
+      const key = keyInput.value.trim();
+      if (!key) return null;
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/overview`, { headers: authHeaders() });
+        if (!res.ok) return null;
+        const data = await res.json();
+        return Array.isArray(data.properties) ? data.properties : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
     async function loadProps() {
       listEl.innerHTML = "جاري التحميل...";
       const res = await fetch(`${API_BASE}/api/properties`);
       const data = await res.json();
-      const items = Array.isArray(data) ? data : (data.properties || []);
+      let items = Array.isArray(data) ? data : (data.properties || []);
+
+      const adminProps = await fetchAdminOverviewProps();
+      if (adminProps && adminProps.length) {
+        const byId = new Map(adminProps.map(p => [String(p._id || p.id), p]));
+        items = items.map(p => ({ ...p, ...(byId.get(String(p._id || p.id)) || {}) }));
+      }
+
+      propsMapById = {};
+      items.forEach(p => {
+        const keyId = String(p._id || p.id || "");
+        if (keyId) propsMapById[keyId] = p;
+      });
+
       if (!items.length) {
         listEl.innerHTML = "<p class='sub'>لا توجد عقارات حالياً.</p>";
         return;
       }
       listEl.innerHTML = items.map(p => {
+        const idStr = String(p._id || p.id || "");
         const imgs = Array.isArray(p.images) && p.images.length ? p.images : (p.image ? [p.image] : []);
         const thumb = imgs[0] || "";
         return `
           <div class="card">
             <div class="card-left">
-              ${thumb ? `<img class="prop-thumb" src="${thumb}" alt="${p.title || "عقار"}" />` : ""}
+              ${thumb ? `<img class="prop-thumb" src="${escapeHtml(thumb)}" alt="${escapeHtml(p.title || "عقار")}" />` : ""}
               <div>
-                <strong>${p.type || "عقار"} (${p.purpose || ""})</strong> — ${p.location || ""}<br/>
-                <span class="sub">السعر: ${p.price || 0} | المساحة: ${p.area || 0} م² | الصور: ${imgs.length}</span>
+                <strong>${escapeHtml(p.type || "عقار")} (${escapeHtml(p.purpose || "")})</strong> — ${escapeHtml(p.location || "")}<br/>
+                <span class="sub">السعر: ${escapeHtml(p.price || 0)} | المساحة: ${escapeHtml(p.area || 0)} م² | الصور: ${imgs.length}</span>
               </div>
             </div>
             <div class="actions">
-              <button class="btn-danger" onclick="deleteProp('${p._id || p.id || ""}')">حذف</button>
+              <button class="btn-fill" type="button" onclick="openPropModal('${escapeHtml(idStr)}')">التفاصيل / البائع</button>
+              <button class="btn-danger" type="button" onclick="deleteProp('${escapeHtml(idStr)}')">حذف</button>
             </div>
           </div>
         `;
       }).join("");
+    }
+
+    async function openPropModal(idStr) {
+      let prop = propsMapById[String(idStr)];
+      if (!prop || (!prop.sellerName && !prop.sellerPhone)) {
+        const adminProps = await fetchAdminOverviewProps();
+        if (adminProps) {
+          const found = adminProps.find(p => String(p._id || p.id) === String(idStr));
+          if (found) prop = { ...prop, ...found };
+        }
+      }
+      if (!prop) return;
+
+      const sellerName = prop.sellerName || "غير مسجل";
+      const sellerPhone = prop.sellerPhone || "";
+      const waPhone = normalizePhone(sellerPhone);
+      const waText = encodeURIComponent(`مرحباً ${sellerName !== "غير مسجل" ? sellerName : ""}، بخصوص إعلان (${prop.title || prop.type || "عقار"}) في ${prop.location || "قنا"} على منصة عقار | AKAR.`);
+
+      document.getElementById("modalTitle").textContent = prop.title || `${prop.type || "عقار"} — ${prop.location || ""}`;
+      document.getElementById("modalBody").innerHTML = `
+        <div class="detail-row">
+          <div class="detail-label">اسم البائع</div>
+          <strong>${escapeHtml(sellerName)}</strong>
+        </div>
+        <div class="detail-row">
+          <div class="detail-label">رقم موبايل البائع</div>
+          <div class="row" style="margin-top:4px;">
+            <strong id="modalPhoneText">${escapeHtml(sellerPhone || "غير مسجل")}</strong>
+            ${sellerPhone ? `<button type="button" class="btn-secondary" onclick="copySellerPhone('${escapeHtml(sellerPhone)}')">نسخ الرقم</button>` : ""}
+            ${waPhone ? `<a class="btn-whatsapp" target="_blank" rel="noopener" href="https://wa.me/${waPhone}?text=${waText}">واتساب</a>` : ""}
+          </div>
+        </div>
+        <div class="detail-row">
+          <div class="detail-label">المكان ورقم القطعة</div>
+          ${escapeHtml(prop.location || "-")} ${prop.plot ? `— ${escapeHtml(prop.plot)}` : ""}
+        </div>
+        <div class="detail-row">
+          <div class="detail-label">السعر والمساحة</div>
+          ${escapeHtml(prop.price || 0)} جنيه | ${escapeHtml(prop.area || 0)} م²
+        </div>
+        <div class="detail-row">
+          <div class="detail-label">الوصف</div>
+          ${escapeHtml(prop.desc || "لا يوجد وصف إضافي.")}
+        </div>
+      `;
+      document.getElementById("propModal").classList.add("open");
+    }
+
+    function closePropModal() {
+      document.getElementById("propModal").classList.remove("open");
+    }
+
+    async function copySellerPhone(phone) {
+      try {
+        await navigator.clipboard.writeText(phone);
+        setMsg(`تم نسخ رقم البائع: ${phone}`);
+      } catch (_) {
+        setMsg(`الرقم: ${phone}`);
+      }
     }
 
     async function loadRequests(options = {}) {
@@ -391,19 +508,19 @@
           <div class="card">
             <div>
               <strong>${isAddReq ? "طلب إضافة عقار" : "طلب تواصل مشتري"}</strong>
-              <span class="badge">${r.status || "جديد"}</span>
+              <span class="badge">${escapeHtml(r.status || "جديد")}</span>
               ${isAddReq ? `<span class="badge">صور: ${imgsCount}</span>` : ""}<br/>
               <span class="sub">
                 ${isAddReq
-                  ? `العنوان: ${r.title || "-"} | النوع: ${r.propertyType || "-"} | الغرض: ${r.purpose || "-"} | المكان: ${r.location || "-"} | السعر: ${r.price || 0} | البائع: ${r.sellerName || "-"} (${r.sellerPhone || "-"})`
-                  : `العقار: ${r.propTitle || "-"} | المشتري: ${r.buyerName || "-"} (${r.buyerPhone || "-"}) | ملاحظة: ${r.note || "-"}`}
+                  ? `العنوان: ${escapeHtml(r.title || "-")} | النوع: ${escapeHtml(r.propertyType || "-")} | الغرض: ${escapeHtml(r.purpose || "-")} | المكان: ${escapeHtml(r.location || "-")} | السعر: ${escapeHtml(r.price || 0)} | البائع: ${escapeHtml(r.sellerName || "-")} (${escapeHtml(r.sellerPhone || "-")})`
+                  : `العقار: ${escapeHtml(r.propTitle || "-")} | المشتري: ${escapeHtml(r.buyerName || "-")} (${escapeHtml(r.buyerPhone || "-")}) | ملاحظة: ${escapeHtml(r.note || "-")}`}
               </span>
             </div>
             <div class="actions">
               ${waPhone ? `<a class="btn-whatsapp" target="_blank" rel="noopener" href="https://wa.me/${waPhone}?text=${waText}">واتساب</a>` : ""}
               ${isAddReq ? `<button class="btn-publish" onclick="publishRequestDirectly(${idx})">نشر مباشر</button>` : ""}
               ${isAddReq ? `<button class="btn-fill" onclick="fillAddForm(${idx})">نقل للفورم</button>` : ""}
-              <button class="btn-danger" onclick="deleteRequest('${r.id}')">حذف الطلب</button>
+              <button class="btn-danger" onclick="deleteRequest('${escapeHtml(r.id)}')">حذف الطلب</button>
             </div>
           </div>
         `;
